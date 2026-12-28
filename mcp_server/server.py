@@ -1,7 +1,6 @@
-"""Activity 2: the robot interface as MCP tools.
+"""Activity 2: the robot interface as MCP tools. (SOLUTION)
 
-Complete the TODOs. One tool per robot function: get_state, render, move_to,
-grasp, release, home, reset.
+One tool per robot function: get_state, render, move_to, grasp, release, home, reset.
 
 The tool descriptions you write here (the docstrings, plus the parameter
 descriptions in Field(...)) are the ONLY documentation the LLM gets in
@@ -33,8 +32,12 @@ robot = Robot(record=__name__ != "__main__")
 
 mcp = MCPServer(
     "robot-arm",
-    # TODO: describe the robot and the coordinate frame for any client that connects.
-    instructions="Controls a simulated robot arm.",
+    instructions=(
+        "Controls a simulated Franka Panda arm with a parallel gripper over a table. "
+        "Coordinates are metres in the robot base frame: origin at the robot base on the table "
+        "surface, +x forward (away from the robot), +y to the robot's left, +z up. "
+        "The table surface is z = 0 and spans x -0.3..0.9, y -0.6..0.6."
+    ),
     # Over stdio (e.g. from your coding agent), open the live 3D view in the browser.
     lifespan=stdio_lifespan(robot) if __name__ == "__main__" else None,
 )
@@ -63,31 +66,50 @@ def render(camera: Annotated[Literal["front", "side"], Field(
     return [Image(data=buf.getvalue(), format="png"), f"saved: {robot.last_render_path}"]
 
 
-# --- Your turn ----------------------------------------------------------------
+# --- The remaining tools --------------------------------------------------------
+
+Metres = Annotated[float, Field(description="metres, robot base frame")]
+
 
 @mcp.tool()
-def move_to(x: float, y: float, z: float, speed: float = 0.5) -> str:
-    """TODO: write the description.
-
-    Things the LLM needs to know: units, frame, what (x, y, z) refers to on the gripper,
-    the gripper's orientation, how far the arm can reach, and what the return string can say.
-    Hint: give each parameter a description with Annotated[float, Field(description=...)],
-    as render() does above.
-    """
-    # TODO: call the robot and return its result string.
-    raise NotImplementedError
-
-
-# TODO: grasp() -> closes the gripper. See lab/robot.py for what it returns.
+def move_to(x: Metres, y: Metres,
+            z: Annotated[float, Field(description="metres above the table surface (gripper fingertip centre)")],
+            speed: Annotated[float, Field(description="metres per second", gt=0, le=1.0)] = 0.5) -> str:
+    """Move the gripper in a straight line to (x, y, z), pointing straight down. The position is
+    the point midway between the fingertips. Coordinates are metres in the robot base frame
+    (+x forward, +y left, +z up, table surface z = 0). The arm reaches about 0.85 m from its base.
+    To pick up a cube, move to the cube's centre with the gripper open, then grasp().
+    Returns "moved"; adds "contact: <names>" if the robot touched anything on the way (for
+    example "contact: table"), and "stopped N cm from target" if it could not get there."""
+    return robot.move_to(x, y, z, speed)
 
 
-# TODO: release() -> opens the gripper.
+@mcp.tool()
+def grasp() -> str:
+    """Close the gripper. Returns "holding: <object>" (for example "holding: red_cube") if an
+    object is between the fingers, otherwise "holding: nothing"."""
+    return robot.grasp()
 
 
-# TODO: home() -> moves the arm back to its start pose.
+@mcp.tool()
+def release() -> str:
+    """Open the gripper, dropping anything it holds. Returns "holding: nothing"."""
+    return robot.release()
 
 
-# TODO: reset(randomise: bool = False) -> resets the scene; optionally shuffles the cubes.
+@mcp.tool()
+def home() -> str:
+    """Move the arm back to its start pose, with the gripper about 0.5 m above the table.
+    Returns "at home"."""
+    return robot.home()
+
+
+@mcp.tool()
+def reset(randomise: Annotated[bool, Field(
+        description="false: cubes go back to their default positions; true: cubes are placed at random")] = False
+          ) -> str:
+    """Reset the whole scene: arm at home, gripper open, cubes placed again. Returns "reset"."""
+    return robot.reset(randomise)
 
 
 if __name__ == "__main__":
