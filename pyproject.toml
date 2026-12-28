@@ -1,0 +1,29 @@
+[project]
+name = "physical-ai-lab"
+version = "0.1.0"
+description = "Hands-on lab: drive a simulated robot, wrap it as MCP tools, and connect LLM, VLM and world-model APIs."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "mujoco>=4.2",
+    "mediapy>=1.2",
+    "imageio-ffmpeg>=0.5",
+    "numpy>=1.26",
+    "pillow>=10",
+    "openai>=1.40",
+    "mcp>=2.4,<3",
+    "python-dotenv>=1.0",
+    "requests>=2.31",
+    "jupyter>=1.0",
+    "ipykernel>=6.29",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["lab", "mcp_server"]
+
+[tool.setuptools.package-data]
+lab = ["scenes/*.xml", "scenes/franka_emika_panda/*", "scenes/franka_emika_panda/assets/*"]

@@ -1,0 +1,13 @@
+.env
+.venv/
+runs/
+.cache/
+__pycache__/
+*.egg-info/
+.ipynb_checkpoints/
+MUJOCO_LOG.TXT
+
+# Kept locally, not published to students
+instructor/
+instructions.md
+experiments/
