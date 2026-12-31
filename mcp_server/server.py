@@ -86,14 +86,17 @@ def move_to(x: Metres, y: Metres,
 
 @mcp.tool()
 def grasp() -> str:
-    """Close the gripper. Returns "holding: <object>" (for example "holding: red_cube") if an
-    object is between the fingers, otherwise "holding: nothing"."""
+    """Close the gripper. The gripper starts open; call grasp() only once the fingertips are at the
+    object's centre (closing earlier leaves the fingers shut, so they land on top of the object).
+    The gripper stays closed until release(). Returns "holding: <object>" (for example
+    "holding: red_cube") if an object is between the fingers, otherwise "holding: nothing"."""
     return robot.grasp()
 
 
 @mcp.tool()
 def release() -> str:
-    """Open the gripper, dropping anything it holds. Returns "holding: nothing"."""
+    """Open the gripper, dropping anything it holds. Also use it to reopen the gripper after a
+    grasp() that caught nothing. Returns "holding: nothing"."""
     return robot.release()
 
 
