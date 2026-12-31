@@ -37,6 +37,7 @@ def _port_free(port: int) -> bool:
 _server_lock = threading.Lock()
 _handle = None              # the running viewer (mujoco.studio ViewerHandle)
 _active: "LiveView | None" = None
+_url = ""                   # where this kernel's viewer is
 
 
 def _get_handle(port: int | None, open_browser: bool):
@@ -46,9 +47,15 @@ def _get_handle(port: int | None, open_browser: bool):
     from mujoco.studio import launch_web, viewer_protocol
 
     if port is None:
-        port = PREFERRED_PORT if _port_free(PREFERRED_PORT) else 0   # 0: first free port >= 8080
+        port = next(p for p in range(PREFERRED_PORT, PREFERRED_PORT + 50) if _port_free(p))
+        if port != PREFERRED_PORT:
+            print(f"NOTE: port {PREFERRED_PORT} is used by another notebook's live view (another kernel is still running).\n"
+                  f"      This notebook's robot is on port {port}. A tab on localhost:{PREFERRED_PORT} shows the OTHER robot.\n"
+                  f"      Tip: shut down the other notebook's kernel (or close VS Code tabs you no longer need).")
     _handle = launch_web.launch(viewer_protocol.ViewerConfig(
         gfx="web", http_port=port, private=True, open_browser=open_browser, title="Physical AI lab"))
+    global _url
+    _url = f"http://localhost:{port}/"
     return _handle, True
 
 
@@ -63,8 +70,10 @@ class LiveView:
             self.handle, started = _get_handle(port, open_browser)
             self.handle.set_model(robot.sim.model, data=robot.sim.data)
             _active = self
-        if not started:
-            print("Live view now shows this robot (same browser tab; it reloads by itself).")
+        if started:
+            print(f"Live view of THIS notebook's robot: {_url}")
+        else:
+            print(f"Live view now shows this robot: {_url} (same browser tab; it reloads by itself).")
         self.robot = robot
         self.realtime = realtime
         self._anchor: tuple[float, float] | None = None
