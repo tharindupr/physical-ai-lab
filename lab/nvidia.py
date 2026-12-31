@@ -229,7 +229,7 @@ def extract_json(text: str) -> Any:
 # --------------------------------------------------------------------------- world model
 
 def predict_video(image, prompt: str, tag: str | None = None, cache: bool = True,
-                  url: str | None = None, extra: dict | None = None, timeout_s: int = 600) -> Path:
+                  url: str | None = None, extra: dict | None = None, timeout_s: int = 240) -> Path:
     """Send an image + text prompt to Cosmos Predict; save and return the predicted video (MP4).
 
     The request format follows the build.nvidia.com Cosmos API (JSON with "prompt" and an
@@ -262,8 +262,10 @@ def predict_video(image, prompt: str, tag: str | None = None, cache: bool = True
     t0 = time.perf_counter()
     try:
         resp = None
-        for attempt in range(4):
-            resp = requests.post(url, headers=headers, json=body, timeout=120)
+        for attempt in range(3):                     # whole call is capped at timeout_s
+            if time.perf_counter() - t0 > timeout_s:
+                raise TimeoutError("Cosmos Predict did not answer in time")
+            resp = requests.post(url, headers=headers, json=body, timeout=60)
             if resp.status_code in (429, 500, 502, 503, 504):
                 time.sleep(2 ** attempt * 3)
                 continue

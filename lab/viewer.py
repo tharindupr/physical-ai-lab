@@ -1,7 +1,7 @@
 """Live 3D view of the robot in the browser (MuJoCo Studio web viewer, mujoco >= 4.2).
 
     live = robot.live_view()      # opens http://localhost:8765/ in your browser
-    live.close()                  # stop it (or restart the kernel)
+    live.close()                  # stop showing this robot (the server stops with the kernel)
 
 While the view is on:
   * the robot moves in real time (instead of as fast as the computer can simulate),
@@ -30,19 +30,43 @@ def _port_free(port: int) -> bool:
             return False
 
 
+# ONE viewer server per Python process. The viewer's built-in UI (ImGui) keeps global state,
+# so starting a second viewer in the same process (e.g. close() then live_view() again, as when
+# a notebook cell is re-run) crashes the process once a browser is connected. Instead the one
+# server is kept alive and re-pointed at whichever robot is being shown.
+_server_lock = threading.Lock()
+_handle = None              # the running viewer (mujoco.studio ViewerHandle)
+_active: "LiveView | None" = None
+
+
+def _get_handle(port: int | None, open_browser: bool):
+    global _handle
+    if _handle is not None and _handle.is_running():
+        return _handle, False
+    from mujoco.studio import launch_web, viewer_protocol
+
+    if port is None:
+        port = PREFERRED_PORT if _port_free(PREFERRED_PORT) else 0   # 0: first free port >= 8080
+    _handle = launch_web.launch(viewer_protocol.ViewerConfig(
+        gfx="web", http_port=port, private=True, open_browser=open_browser, title="Physical AI lab"))
+    return _handle, True
+
+
 class LiveView:
     """Streams a Robot's simulation to a browser tab, paced to real time."""
 
     def __init__(self, robot, port: int | None = None, realtime: float = 1.0, open_browser: bool = True):
-        from mujoco.studio import launch_web, viewer_protocol
-
-        if port is None:
-            port = PREFERRED_PORT if _port_free(PREFERRED_PORT) else 0   # 0: first free port >= 8080
+        global _active
+        with _server_lock:
+            if _active is not None:
+                _active.close()            # detach the robot shown before (the server stays up)
+            self.handle, started = _get_handle(port, open_browser)
+            self.handle.set_model(robot.sim.model, data=robot.sim.data)
+            _active = self
+        if not started:
+            print("Live view now shows this robot (same browser tab; it reloads by itself).")
         self.robot = robot
         self.realtime = realtime
-        self.handle = launch_web.launch(viewer_protocol.ViewerConfig(
-            gfx="web", http_port=port, private=True, open_browser=open_browser, title="Physical AI lab"))
-        self.handle.set_model(robot.sim.model, data=robot.sim.data)
         self._anchor: tuple[float, float] | None = None
         self._stop = False
         robot.viewer = self
@@ -78,11 +102,16 @@ class LiveView:
             time.sleep(0.001)   # let a robot command take the lock
 
     def close(self) -> None:
+        """Stop showing this robot. The viewer server keeps running (see the note above), so the
+        browser tab simply stops updating until a robot is shown again."""
+        global _active
         self._stop = True
-        self._idle.join(timeout=2)
+        if threading.current_thread() is not self._idle:
+            self._idle.join(timeout=2)
         if self.robot.viewer is self:
             self.robot.viewer = None
-        self.handle.close()
+        if _active is self:
+            _active = None
 
     def __repr__(self) -> str:
         return f"LiveView(running={self.running})"
