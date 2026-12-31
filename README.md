@@ -95,7 +95,7 @@ lab/             provided code (you use it, you don't need to edit it)
   viewer.py      live 3D view in the browser
   camera.py      pixel + depth -> 3D point in the robot frame
   nvidia.py      calls to build.nvidia.com, with cache and fallbacks
-  agent.py       the LLM tool-calling loop (a packaged version of what you build in activity 3)
+  agent.py       the LLM tool-calling loop used in activities 3-5 (about 40 lines; worth reading)
   reference_server.py   a finished MCP server, if your own one isn't working
   scenes/        tabletop scene + Franka Panda model (MuJoCo Menagerie)
 mcp_server/server.py    the MCP server you complete in activity 2

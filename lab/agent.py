@@ -1,4 +1,4 @@
-"""A tool-calling agent loop over MCP: the loop built in activity 3, packaged for 04 and 05.
+"""A tool-calling agent loop over MCP, used in activities 3, 4 and 5.
 
     list MCP tools -> OpenAI tool schema -> chat -> run each tool call through MCP
     -> feed results back -> repeat until the model stops calling tools.
